@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>講師勤怠計算ツール</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text-muted: #6b6b66;
+    --text-faint: #9b9b95;
+    --blue: #2563eb;
+    --blue-light: #dbeafe;
+    --blue-mid: #93c5fd;
+    --green: #15803d;
+    --green-light: #dcfce7;
+    --amber: #b45309;
+    --amber-light: #fef3c7;
+    --gray-light: #e5e5e0;
+    --red: #dc2626;
+    --red-light: #fee2e2;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  header {
+    margin-bottom: 2rem;
+  }
+
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 540px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .grid3 { grid-template-columns: 1fr 1fr !important; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+  }
+
+  .card-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 10px;
+  }
+
+  label.field-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    margin-top: 10px;
+  }
+
+  label.field-label:first-of-type { margin-top: 0; }
+
+  select, input[type="time"] {
+    width: 100%;
+    padding: 7px 10px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  select { cursor: pointer; }
+
+  select:focus, input[type="time"]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+  }
+
+  .koma-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .koma-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: var(--radius-sm);
+    transition: background 0.1s;
+  }
+
+  .koma-row:hover { background: var(--surface2); }
+
+  .koma-row input[type="checkbox"] {
+    width: 15px; height: 15px;
+    cursor: pointer;
+    accent-color: var(--blue);
+    flex-shrink: 0;
+  }
+
+  .koma-row .koma-name {
+    font-size: 0.85rem;
+    font-weight: 500;
+    flex: 1;
+  }
+
+  .koma-row .koma-time {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    white-space: nowrap;
+  }
+
+  /* 事務コマトグル */
+  .jimu-toggle {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    color: var(--amber);
+    background: var(--amber-light);
+    border-radius: 4px;
+    padding: 2px 7px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    border: 0.5px solid rgba(180,83,9,0.2);
+  }
+
+  .jimu-toggle input { display: none; }
+  .jimu-toggle.active { background: var(--amber); color: #fff; }
+
+  .koma-row.checked .jimu-toggle { display: flex; }
+
+  /* 結果エリア */
+  .result-area {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+    margin-bottom: 14px;
+  }
+
+  .grid3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .metric {
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.8rem;
+  }
+
+  .metric-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .metric-value {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+
+  .metric-value span {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .breakdown {
+    font-size: 0.78rem;
+    line-height: 2;
+    color: var(--text-muted);
+    border-top: 0.5px solid var(--border);
+    padding-top: 10px;
+    margin-top: 4px;
+  }
+
+  .badge {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 1px 8px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  .badge-jimu { background: var(--green-light); color: var(--green); }
+  .badge-nichi { background: var(--blue-light); color: var(--blue); }
+  .badge-kyukei { background: var(--gray-light); color: var(--text-muted); }
+  .badge-koma { background: #dbeafe; color: #1d4ed8; }
+  .badge-jimu-koma { background: var(--amber-light); color: var(--amber); }
+
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 0;
+  }
+
+  .breakdown-time { color: var(--text); font-weight: 500; }
+  .breakdown-min { color: var(--text-faint); margin-left: 2px; }
+
+  /* タイムライン */
+  .timeline-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+  }
+
+  .tl-bar-wrap {
+    position: relative;
+    height: 36px;
+    border-radius: 4px;
+    background: var(--surface2);
+    overflow: visible;
+    margin-bottom: 6px;
+  }
+
+  .tl-ticks {
+    position: relative;
+    height: 18px;
+    margin-bottom: 8px;
+    font-size: 0.65rem;
+    color: var(--text-faint);
+  }
+
+  .tl-legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .tl-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .tl-legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .total-row {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 0.5px solid var(--border);
+  }
+
+  .empty-state {
+    color: var(--text-faint);
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 1rem 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>講師勤怠計算ツール</h1>
+    <p>打刻時間・担当コマを入力すると事務給・日時手当・コマ数を自動計算します</p>
+  </header>
+
+  <div class="grid2">
+    <div class="card">
+      <p class="card-label">出勤情報</p>
+      <label class="field-label">開校パターン</label>
+      <select id="pattern" onchange="onPatternChange()">
+        <option value="normal_weekday">通常期・平日（BCD）</option>
+        <option value="normal_saturday">通常期・土曜（ABC）</option>
+        <option value="summer_weekday">夏期・平日（XYZABCD）</option>
+        <option value="summer_saturday">夏期・土曜（XYZABC）</option>
+      </select>
+
+      <label class="field-label">出勤打刻</label>
+      <input type="time" id="clockIn" value="14:35" oninput="calc()">
+
+      <label class="field-label">退勤打刻</label>
+      <input type="time" id="clockOut" value="20:20" oninput="calc()">
+    </div>
+
+    <div class="card">
+      <p class="card-label">担当コマ　<span style="font-size:0.65rem;color:var(--text-faint);font-weight:400;text-transform:none;letter-spacing:0;">事務のみのコマは「事務」をオン</span></p>
+      <div class="koma-list" id="komaChecks"></div>
+    </div>
+  </div>
+
+  <div class="result-area">
+    <p class="card-label">計算結果</p>
+    <div class="grid3">
+      <div class="metric">
+        <p class="metric-label">事務時間合計</p>
+        <p class="metric-value" id="r-jimu">—<span> 分</span></p>
+      </div>
+      <div class="metric">
+        <p class="metric-label">日時手当</p>
+        <p class="metric-value" id="r-nichi">—<span> 分</span></p>
+      </div>
+      <div class="metric">
+        <p class="metric-label">担当コマ数</p>
+        <p class="metric-value" id="r-koma">—<span> コマ</span></p>
+      </div>
+    </div>
+    <div class="breakdown" id="breakdown"><div class="empty-state">コマを選択してください</div></div>
+  </div>
+
+  <div class="timeline-card">
+    <p class="card-label">タイムライン</p>
+    <div class="tl-bar-wrap" id="tlWrap"></div>
+    <div class="tl-ticks" id="tlTicks"></div>
+    <div class="tl-legend">
+      <div class="tl-legend-item"><span class="tl-legend-dot" style="background:#2563eb;"></span>授業コマ</div>
+      <div class="tl-legend-item"><span class="tl-legend-dot" style="background:#93c5fd;"></span>日時手当</div>
+      <div class="tl-legend-item"><span class="tl-legend-dot" style="background:#6ee7b7;"></span>事務給</div>
+      <div class="tl-legend-item"><span class="tl-legend-dot" style="background:#fcd34d;"></span>事務コマ（95分）</div>
+      <div class="tl-legend-item"><span class="tl-legend-dot" style="background:#d1d5db;"></span>休憩</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const KOMA = {
+  X: { label: 'Xコマ', start: '9:00',  end: '10:30' },
+  Y: { label: 'Yコマ', start: '10:35', end: '12:05' },
+  Z: { label: 'Zコマ', start: '12:10', end: '13:40' },
+  A: { label: 'Aコマ', start: '14:55', end: '16:25' },
+  B: { label: 'Bコマ', start: '16:30', end: '18:00' },
+  C: { label: 'Cコマ', start: '18:05', end: '19:35' },
+  D: { label: 'Dコマ', start: '19:40', end: '21:10' },
+};
+
+const PATTERNS = {
+  normal_weekday:  ['B','C','D'],
+  normal_saturday: ['A','B','C'],
+  summer_weekday:  ['X','Y','Z','A','B','C','D'],
+  summer_saturday: ['X','Y','Z','A','B','C'],
+};
+
+const ORDER = ['X','Y','Z','A','B','C','D'];
+
+function toMin(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function fmt(m) {
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+
+// 連続コマ判定（入れ替え5分以内に次コマ開始）
+function isConsecutive(k1, k2) {
+  return toMin(KOMA[k2].start) <= toMin(KOMA[k1].end) + 5;
+}
+
+function onPatternChange() {
+  const pat = document.getElementById('pattern').value;
+  const avail = PATTERNS[pat];
+  const box = document.getElementById('komaChecks');
+  box.innerHTML = '';
+
+  avail.forEach(k => {
+    const d = KOMA[k];
+    const row = document.createElement('div');
+    row.className = 'koma-row';
+    row.dataset.koma = k;
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'ck_' + k;
+    cb.value = k;
+    cb.addEventListener('change', () => {
+      row.classList.toggle('checked', cb.checked);
+      if (!cb.checked) {
+        jimuCb.checked = false;
+        toggle.classList.remove('active');
+      }
+      calc();
+    });
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'koma-name';
+    nameSpan.textContent = d.label;
+
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'koma-time';
+    timeSpan.textContent = d.start + '〜' + d.end;
+
+    // 事務コマトグル
+    const toggle = document.createElement('label');
+    toggle.className = 'jimu-toggle';
+    toggle.title = 'このコマを事務のみ（95分事務給）として扱う';
+
+    const jimuCb = document.createElement('input');
+    jimuCb.type = 'checkbox';
+    jimuCb.addEventListener('change', () => {
+      toggle.classList.toggle('active', jimuCb.checked);
+      calc();
+    });
+
+    toggle.appendChild(jimuCb);
+    toggle.appendChild(document.createTextNode('事務'));
+
+    row.appendChild(cb);
+    row.appendChild(nameSpan);
+    row.appendChild(timeSpan);
+    row.appendChild(toggle);
+    box.appendChild(row);
+  });
+
+  // デフォルト全チェック
+  box.querySelectorAll('input[type="checkbox"][id^="ck_"]').forEach(cb => {
+    cb.checked = true;
+    cb.closest('.koma-row').classList.add('checked');
+  });
+
+  calc();
+}
+
+function getKomaState() {
+  // 選択済みコマの情報を返す [{key, jimu: bool}]
+  return Array.from(document.querySelectorAll('.koma-row'))
+    .filter(row => row.querySelector('input[type="checkbox"][id^="ck_"]').checked)
+    .map(row => ({
+      key: row.dataset.koma,
+      jimu: row.querySelector('.jimu-toggle input').checked,
+    }))
+    .sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+}
+
+function calc() {
+  const ciStr = document.getElementById('clockIn').value;
+  const coStr = document.getElementById('clockOut').value;
+  const komaState = getKomaState();
+
+  const bd = document.getElementById('breakdown');
+  const tlWrap = document.getElementById('tlWrap');
+  const tlTicks = document.getElementById('tlTicks');
+
+  if (!ciStr || !coStr || komaState.length === 0) {
+    document.getElementById('r-jimu').innerHTML = '—<span> 分</span>';
+    document.getElementById('r-nichi').innerHTML = '—<span> 分</span>';
+    document.getElementById('r-koma').innerHTML = '—<span> コマ</span>';
+    bd.innerHTML = '<div class="empty-state">コマを1つ以上選択してください</div>';
+    tlWrap.innerHTML = '';
+    tlTicks.innerHTML = '';
+    return;
+  }
+
+  const ci = toMin(ciStr);
+  const co = toMin(coStr);
+
+  // 授業コマ（事務コマ除外）
+  const jugyoKoma = komaState.filter(s => !s.jimu);
+  // 事務コマ
+  const jimuKomaList = komaState.filter(s => s.jimu);
+
+  // 日時手当の範囲（授業コマのみで決定）
+  let nichiStart = null, nichiEnd = null;
+  if (jugyoKoma.length > 0) {
+    const firstK = jugyoKoma[0].key;
+    const lastK = jugyoKoma[jugyoKoma.length - 1].key;
+    nichiStart = toMin(KOMA[firstK].start) - 10;
+    nichiEnd = toMin(KOMA[lastK].end) + 20;
+  }
+
+  // ---- セグメント生成 ----
+  const segs = []; // {type, label, from, to}
+
+  // 前事務（打刻〜日時手当開始 or 打刻〜退勤）
+  if (nichiStart !== null && ci < nichiStart) {
+    segs.push({ type: 'jimu', label: '前事務', from: ci, to: nichiStart });
+  } else if (nichiStart === null) {
+    // 授業コマなし（全コマ事務）→ 打刻時間全部事務
+    segs.push({ type: 'jimu', label: '事務', from: ci, to: co });
+  }
+
+  if (jugyoKoma.length > 0) {
+    // 授業コマをグループ化（連続コマをまとめる）
+    const groups = [];
+    let grp = [jugyoKoma[0]];
+    for (let i = 1; i < jugyoKoma.length; i++) {
+      const prev = jugyoKoma[i - 1].key;
+      const curr = jugyoKoma[i].key;
+
+      // グループ間に事務コマが挟まる場合は非連続扱い
+      const prevIdx = ORDER.indexOf(prev);
+      const currIdx = ORDER.indexOf(curr);
+      const between = komaState.filter(s => {
+        const idx = ORDER.indexOf(s.key);
+        return idx > prevIdx && idx < currIdx;
+      });
+      const hasJimuBetween = between.some(s => s.jimu);
+
+      if (!hasJimuBetween && isConsecutive(prev, curr)) {
+        grp.push(jugyoKoma[i]);
+      } else {
+        groups.push(grp);
+        grp = [jugyoKoma[i]];
+      }
+    }
+    groups.push(grp);
+
+    // 日時手当：前（nichiStart〜最初コマ開始）
+    const firstKey = groups[0][0].key;
+    const ns = Math.max(ci, nichiStart);
+    const ne = toMin(KOMA[firstKey].start);
+    if (ne > ns) segs.push({ type: 'nichi', label: '日時手当（前）', from: ns, to: ne });
+
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi];
+
+      // グループ内コマ
+      for (let ki = 0; ki < g.length; ki++) {
+        const k = g[ki].key;
+        const ks = toMin(KOMA[k].start);
+        const ke = toMin(KOMA[k].end);
+        segs.push({ type: 'koma', label: KOMA[k].label, from: ks, to: ke });
+        if (ki < g.length - 1) {
+          segs.push({ type: 'nichi', label: '入れ替え', from: ke, to: ke + 5 });
+        }
+      }
+
+      const lastKeyInGroup = g[g.length - 1].key;
+      const gEnd = toMin(KOMA[lastKeyInGroup].end);
+      const afterNichi = gEnd + 20;
+
+      if (gi < groups.length - 1) {
+        // グループ後の日時手当終端
+        segs.push({ type: 'nichi', label: '日時手当（後）', from: gEnd, to: afterNichi });
+
+        // グループ間の事務コマを処理
+        const nextG = groups[gi + 1];
+        const nextFirstKey = nextG[0].key;
+        const nextStart = toMin(KOMA[nextFirstKey].start);
+        const nextAfterNichi = nextStart - 15;
+
+        // グループ間に事務コマがあれば挿入
+        const prevLastIdx = ORDER.indexOf(lastKeyInGroup);
+        const nextFirstIdx = ORDER.indexOf(nextFirstKey);
+        const betweenKoma = komaState.filter(s => {
+          const idx = ORDER.indexOf(s.key);
+          return idx > prevLastIdx && idx < nextFirstIdx && s.jimu;
+        });
+
+        if (betweenKoma.length > 0) {
+          // 事務コマを処理
+          let cursor = afterNichi;
+          betweenKoma.forEach(bk => {
+            const bks = toMin(KOMA[bk.key].start);
+            const bke = toMin(KOMA[bk.key].end);
+            // 事務コマ前の休憩
+            if (bks > cursor) {
+              segs.push({ type: 'kyukei', label: '休憩', from: cursor, to: bks });
+            }
+            // 事務コマ（95分）
+            segs.push({ type: 'jimu_koma', label: KOMA[bk.key].label + '（事務）', from: bks, to: bke + 5 });
+            cursor = bke + 5;
+          });
+          // 事務コマ後〜次グループ前15分前まで休憩
+          if (nextAfterNichi > cursor) {
+            segs.push({ type: 'kyukei', label: '休憩', from: cursor, to: nextAfterNichi });
+          }
+        } else {
+          // 事務コマなし：休憩
+          if (nextAfterNichi > afterNichi) {
+            segs.push({ type: 'kyukei', label: '休憩', from: afterNichi, to: nextAfterNichi });
+          }
+        }
+
+        // 次グループ前の事務給（授業準備）
+        segs.push({ type: 'jimu', label: KOMA[nextFirstKey].label + '準備', from: nextAfterNichi, to: nextStart });
+
+      } else {
+        // 最終グループ後
+        const tailEnd = Math.min(afterNichi, co);
+        if (tailEnd > gEnd) {
+          segs.push({ type: 'nichi', label: '日時手当（後）', from: gEnd, to: tailEnd });
+        }
+        if (co > afterNichi) {
+          segs.push({ type: 'jimu', label: '後事務', from: afterNichi, to: co });
+        }
+      }
+    }
+  }
+
+  // 事務コマのみの場合（授業コマが全くない時はすでに処理済み）
+  // 授業コマありかつグループ間以外に事務コマがある場合（先頭・末尾）
+  // → 実質グループ間処理で網羅されるが、先頭に事務コマがある場合を補完
+  // ※ 今回の仕様上「担当コマ」として選んだうえで事務フラグを立てる想定のため
+  //   事務コマ単独は打刻区間内で95分を付与する
+  jimuKomaList.forEach(jk => {
+    const already = segs.some(s => s.type === 'jimu_koma' && s.label.startsWith(KOMA[jk.key].label));
+    if (!already) {
+      const ks = toMin(KOMA[jk.key].start);
+      const ke = toMin(KOMA[jk.key].end) + 5;
+      segs.push({ type: 'jimu_koma', label: KOMA[jk.key].label + '（事務）', from: ks, to: ke });
+    }
+  });
+
+  // ---- 集計 ----
+  const jimuSegs = segs.filter(s => s.type === 'jimu');
+  const jimuKomaSegs = segs.filter(s => s.type === 'jimu_koma');
+  const nichiSegs = segs.filter(s => s.type === 'nichi');
+
+  const totalJimu = jimuSegs.reduce((s, x) => s + (x.to - x.from), 0)
+                  + jimuKomaSegs.reduce((s, x) => s + (x.to - x.from), 0);
+  const totalNichi = nichiSegs.reduce((s, x) => s + (x.to - x.from), 0);
+  const jugyoCount = jugyoKoma.length;
+
+  document.getElementById('r-jimu').innerHTML = totalJimu + '<span> 分</span>';
+  document.getElementById('r-nichi').innerHTML = totalNichi + '<span> 分</span>';
+  document.getElementById('r-koma').innerHTML = jugyoCount + '<span> コマ</span>';
+
+  // ---- 内訳表示 ----
+  const displaySegs = segs
+    .filter(s => s.type !== 'koma' && s.type !== 'nichi' || s.type === 'nichi' && s.label !== '入れ替え')
+    .filter(s => s.to > s.from)
+    .sort((a, b) => a.from - b.from);
+
+  const badgeClass = {
+    jimu: 'badge-jimu',
+    jimu_koma: 'badge-jimu-koma',
+    nichi: 'badge-nichi',
+    kyukei: 'badge-koma',
+  };
+  const badgeLabel = {
+    jimu: '事務給',
+    jimu_koma: '事務コマ',
+    nichi: '日時手当',
+    kyukei: '休憩',
+  };
+
+  let rows = '';
+  displaySegs.forEach(s => {
+    const dur = s.to - s.from;
+    const bc = badgeClass[s.type] || 'badge-kyukei';
+    const bl = badgeLabel[s.type] || '';
+    rows += `<div class="breakdown-row">
+      <span class="badge ${bc}">${bl}</span>
+      <span class="koma-name" style="font-size:0.78rem;min-width:80px;">${s.label}</span>
+      <span class="breakdown-time">${fmt(s.from)}〜${fmt(s.to)}</span>
+      <span class="breakdown-min">（${dur}分）</span>
+    </div>`;
+  });
+
+  rows += `<div class="total-row">事務給合計 ${totalJimu}分　|　日時手当 ${totalNichi}分　|　授業 ${jugyoCount}コマ</div>`;
+  bd.innerHTML = rows;
+
+  // ---- タイムライン ----
+  const allFrom = segs.map(s => s.from).concat([ci]);
+  const allTo   = segs.map(s => s.to).concat([co]);
+  const visStart = Math.min(...allFrom) - 8;
+  const visEnd   = Math.max(...allTo) + 8;
+  const span = visEnd - visStart;
+
+  function pct(m) { return ((m - visStart) / span) * 100; }
+
+  function makeBar(wrap, from, to, color, title, tall) {
+    if (to <= from) return;
+    const d = document.createElement('div');
+    d.title = title;
+    const top = tall ? 0 : 5;
+    const h = tall ? 36 : 26;
+    d.style.cssText = `position:absolute;top:${top}px;left:${pct(from)}%;width:${Math.max(pct(to) - pct(from), 0.3)}%;height:${h}px;background:${color};`;
+    wrap.appendChild(d);
+  }
+
+  tlWrap.innerHTML = '';
+  // ベース
+  makeBar(tlWrap, ci, co, '#e5e7eb', '勤務時間', false);
+
+  const TL_COLOR = {
+    nichi: '#93c5fd',
+    kyukei: '#d1d5db',
+    jimu: '#6ee7b7',
+    jimu_koma: '#fcd34d',
+    koma: '#2563eb',
+  };
+
+  // 順に描画（重ね順）
+  ['kyukei','nichi','jimu','jimu_koma','koma'].forEach(type => {
+    segs.filter(s => s.type === type && s.to > s.from).forEach(s => {
+      const tall = type === 'koma' || type === 'jimu_koma';
+      makeBar(tlWrap, s.from, s.to, TL_COLOR[type], s.label, tall);
+    });
+  });
+
+  // 打刻マーカー
+  [ci, co].forEach((m, i) => {
+    const mk = document.createElement('div');
+    mk.title = i === 0 ? '出勤打刻' : '退勤打刻';
+    mk.style.cssText = `position:absolute;top:-4px;left:${pct(m)}%;width:2px;height:44px;background:#374151;opacity:0.35;border-radius:1px;`;
+    tlWrap.appendChild(mk);
+  });
+
+  // 目盛り
+  tlTicks.innerHTML = '';
+  const tickSet = new Set();
+  [ci, co].forEach(m => tickSet.add(m));
+  if (nichiStart !== null) tickSet.add(nichiStart);
+  if (nichiEnd !== null) tickSet.add(Math.min(nichiEnd, co));
+  segs.filter(s => s.type === 'koma' || s.type === 'jimu_koma').forEach(s => {
+    tickSet.add(s.from);
+    tickSet.add(s.to);
+  });
+
+  Array.from(tickSet).sort((a, b) => a - b).forEach(m => {
+    const tk = document.createElement('span');
+    tk.textContent = fmt(m);
+    tk.style.cssText = `position:absolute;left:${pct(m)}%;transform:translateX(-50%);white-space:nowrap;`;
+    tlTicks.appendChild(tk);
+  });
+}
+
+onPatternChange();
+</script>
+</body>
+</html>
